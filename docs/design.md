@@ -19,6 +19,8 @@ README 里的验收对话可以直接照着跑，实际输出如下（无密钥�
 
 ## 2. 架构
 
+![界面截图](./screenshot.png)
+
 ```
 浏览器 (src/App.tsx)  --POST /api/chat-->  server/app.ts
                                             │
