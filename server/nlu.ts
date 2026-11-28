@@ -144,14 +144,17 @@ function createFromText(text: string, tools: TaskTools, now: Date): string {
   if (titles.length === 0) {
     return "想记点什么？把要做的事说给我就行，比如「帮我记一下买牛奶」。";
   }
+  // 一句话里有多条任务时，时间/优先级只挂在第一条上，避免给「买牛奶」也加上「周六上午」。
   const replies = titles.map(
-    (title) =>
+    (title, index) =>
       tools.createTask({
         title,
-        dueAt: schedule.dueAt,
-        priority: priority.priority,
-        effort: priority.effort,
+        dueAt: index === 0 ? schedule.dueAt : undefined,
+        priority: index === 0 ? priority.priority : undefined,
+        effort: index === 0 ? priority.effort : undefined,
       }).reply,
   );
-  return replies.join("\n");
+  if (replies.length === 1) return replies[0];
+  // 多条任务：前面只留「已记下」那行，最后一条保留完整回复（含清单和重复提示）。
+  return [...replies.slice(0, -1).map((reply) => reply.split("\n")[0]), replies.at(-1)].join("\n");
 }

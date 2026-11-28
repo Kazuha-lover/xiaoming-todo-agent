@@ -97,7 +97,7 @@ export function parseOrdinal(raw: string): OrdinalMatch | undefined {
 /** 把「买牛奶和取快递」这类并列短语拆成多条。 */
 export function splitTitles(text: string): string[] {
   return text
-    .split(/[、,，;；]|还有|以及|和/)
+    .split(/[、,，;；]|还有|以及/)
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
 }
@@ -111,15 +111,15 @@ export function extractCreateTitle(raw: string): string {
   for (let i = 0; i < 4; i++) {
     const next = text
       .replace(LEADING_COMMAND, "")
-      .replace(/^[：:、，,\s]+/, "")
+      .replace(/^[：:、，,和与及\s]+/, "")
       .trim();
     if (next === text) break;
     text = next;
   }
-  return trimFiller(text);
+  return trimFiller(text).replace(/[，,。.！!？?；;、\s]+$/, "");
 }
 
-const FILLER_TAIL = /(?:这件事|这条|那条|这个|那个|一下|吧|啊|哦|啦|呢|的)$/;
+const FILLER_TAIL = /(?:这件事|这条|那条|这个|那个|这是|那是|这是个|一下|吧|啊|哦|啦|呢|的)$/;
 
 export function trimFiller(text: string): string {
   let value = text.trim();
@@ -280,7 +280,7 @@ export function extractSchedule(raw: string, now: Date): ScheduleMatch {
   let explicitTime: { hour: number; minute: number } | undefined;
 
   const weekdayMatch = text.match(
-    /(下下?个?周|下下?个?星期|这周日|这周|本周|周|星期|礼拜)([一二三四五六日天])/,
+    /((?<![一了个])下{1,2}个?周|下{1,2}个?星期|这周|本周|周|星期|礼拜)([一二三四五六日天])/,
   );
   const monthDayMatch = text.match(new RegExp(`(${NUM})\\s*月\\s*(${NUM})\\s*[日号]`));
   const relativeMatch = text.match(/大后天|后天|明天|明日|今天|今日/);
@@ -326,6 +326,26 @@ export function extractSchedule(raw: string, now: Date): ScheduleMatch {
     }
   }
 
+  // 「明天上午」「晚上」这类只给时段、没给钟点的表达：给一个默认钟点。
+  if (!explicitTime) {
+    const periodMatch = text.match(/(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上|今晚)/);
+    const periodHour: Record<string, number> = {
+      凌晨: 5,
+      早上: 8,
+      早晨: 8,
+      上午: 9,
+      中午: 12,
+      下午: 14,
+      傍晚: 18,
+      晚上: 20,
+      今晚: 20,
+    };
+    if (periodMatch) {
+      explicitTime = { hour: periodHour[periodMatch[1]] ?? 9, minute: 0 };
+      phrases.push(periodMatch[0]);
+    }
+  }
+
   if (relativeMatch) {
     const word = relativeMatch[0];
     const offset =
@@ -340,12 +360,15 @@ export function extractSchedule(raw: string, now: Date): ScheduleMatch {
     phrases.push(word);
   } else if (weekdayMatch) {
     const scope = weekdayMatch[1];
-    const day = WEEKDAY_NAMES[weekdayMatch[2]] ?? 1;
-    const nextWeek = scope.startsWith("下");
-    const delta = nextWeek
-      ? 7 + ((day - 1 - today.weekday + 7) % 7)
-      : (day - 1 - today.weekday + 7) % 7;
-    target = addDays(today, delta === 0 && !nextWeek ? 7 : delta);
+    const dayIndex = WEEKDAY_NAMES[weekdayMatch[2]] ?? 1;
+    if (scope.startsWith("下")) {
+      // 「下周三」＝下一个自然周的周三：先算到下周一的距离，再加上星期几的偏移。
+      const toNextMonday = (1 - today.weekday + 7) % 7 || 7;
+      target = addDays(today, toNextMonday + dayIndex - 1);
+    } else {
+      // 「周三」「本周三」＝最近的那个周三（今天就是则算今天）。
+      target = addDays(today, (dayIndex - today.weekday + 7) % 7);
+    }
     phrases.push(weekdayMatch[0]);
   } else if (monthDayMatch) {
     const month = parseCnNumber(monthDayMatch[1] ?? "");

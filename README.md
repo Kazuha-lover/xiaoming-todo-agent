@@ -68,7 +68,8 @@ npm run dev
   `dueAt / priority / effort / parentId` 等字段，模板的任务接口行为不变。
 - 设计与取舍、边界情况、扩展清单见 [docs/design.md](docs/design.md)。
 - 一键验收：`npm run accept`（在临时目录另起服务，逐轮跑 README 的验收对话，不碰仓库数据）。
-- 本地校验：`npm test`（23 个用例，含模型路径的假客户端测试）、`npm run typecheck`、`npm run lint`、`npm run build`。
+- 聊天右侧带任务清单面板：分组、逾期标红、点方框直接勾选完成，对话结束自动刷新。
+- 本地校验：`npm test`（31 个用例，含模型路径假客户端、存储损坏自愈）、`npm run typecheck`、`npm run lint`、`npm run build`。
 
 
 

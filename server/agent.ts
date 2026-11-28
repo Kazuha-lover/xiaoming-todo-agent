@@ -16,6 +16,23 @@ import type { TaskStore } from "./task-store.ts";
 
 const MAX_TOOL_ROUNDS = 6;
 
+/** 网络抖动或 5xx/429 再试一次；鉴权类错误直接抛出，避免无意义重试。 */
+async function withRetry<T>(task: () => Promise<T>, attempts = 2, delayMs = 400): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await task();
+    } catch (error) {
+      lastError = error;
+      const status = (error as { status?: number }).status;
+      const retryable = status === undefined || status === 408 || status === 429 || status >= 500;
+      if (!retryable || attempt === attempts - 1) break;
+      await new Promise((done) => setTimeout(done, delayMs * (attempt + 1)));
+    }
+  }
+  throw lastError;
+}
+
 export type AgentMode = "auto" | "llm" | "offline";
 
 export interface AgentOptions {
@@ -222,13 +239,15 @@ export function createAgent(
     ];
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const completion = await client.chat.completions.create({
-        model,
-        messages: chat,
-        tools: TOOL_SCHEMAS,
-        tool_choice: "auto",
-        temperature: 0.2,
-      });
+      const completion = await withRetry(() =>
+        client.chat.completions.create({
+          model,
+          messages: chat,
+          tools: TOOL_SCHEMAS,
+          tool_choice: "auto",
+          temperature: 0.2,
+        }),
+      );
       const choice = completion.choices[0]?.message;
       if (!choice) throw new Error("模型没有返回任何内容");
 

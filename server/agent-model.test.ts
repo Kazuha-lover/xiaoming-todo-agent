@@ -197,3 +197,53 @@ test("离线模式不会调用模型客户端", async (t) => {
     ["买牛奶"],
   );
 });
+
+test("模型路径：5xx 这类瞬时错误会自动重试一次", async (t) => {
+  const { store, tasks } = await setup(t);
+  let attempts = 0;
+  const flaky = {
+    chat: {
+      completions: {
+        async create() {
+          attempts++;
+          if (attempts === 1) {
+            const error = new Error("upstream 503") as Error & { status: number };
+            error.status = 503;
+            throw error;
+          }
+          // 第 2 次：给出工具调用；第 3 次：拿到工具结果后给最终回复。
+          const toolCall = {
+            id: "call_1",
+            type: "function" as const,
+            function: { name: "create_task", arguments: '{"title":"买牛奶"}' },
+          };
+          return {
+            choices: [
+              {
+                message: {
+                  role: "assistant",
+                  content: attempts === 2 ? null : "好的，已经记下「买牛奶」。",
+                  tool_calls: attempts === 2 ? [toolCall] : [],
+                },
+              },
+            ],
+          };
+        },
+      },
+    },
+  } as unknown as OpenAI;
+
+  const agent = createAgent(store, {
+    mode: "llm",
+    now: () => FIXED_NOW,
+    createClient: () => flaky,
+    log: () => {},
+  });
+  const reply = await agent([{ role: "user", content: "帮我记一下买牛奶" }]);
+  assert.equal(attempts, 3, "第一次 503 → 重试一次拿到工具调用 → 再调一次拿最终回复");
+  assert.match(reply, /买牛奶/);
+  assert.deepEqual(
+    tasks().map((task) => task.title),
+    ["买牛奶"],
+  );
+});

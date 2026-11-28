@@ -205,3 +205,44 @@ test("重启服务后任务仍然存在", async (t) => {
   const reply = await second([{ role: "user", content: "我有哪些任务？" }]);
   assert.match(reply, /买牛奶/);
 });
+
+test("句子里的「和」不当成任务分隔符，只用顿号/逗号/分号", async (t) => {
+  const { send, tasks } = await setup(t);
+  await send("帮我记一下明天下午两点和产品过需求，这是高优先级");
+  const list = tasks();
+  assert.equal(list.length, 1, "应该只创建一条任务");
+  assert.equal(list[0].title, "产品过需求");
+  assert.equal(list[0].priority, "high");
+  assert.equal(list[0].dueAt?.slice(11, 16), "14:00");
+
+  await send("帮我记一下买牛奶、取快递");
+  assert.deepEqual(
+    tasks().map((task) => task.title),
+    ["产品过需求", "买牛奶", "取快递"],
+    "顿号分隔的两个任务会分别创建",
+  );
+});
+
+test("「周三上午交周报」按最近的周三 9 点解析", async (t) => {
+  const { send, tasks } = await setup(t);
+  await send("提醒我周三上午交周报");
+  const task = tasks().find((item) => item.title === "交周报");
+  assert.ok(task);
+  assert.equal(task.dueAt?.slice(0, 10), "2026-12-02", "11-28 是周六，最近的周三是 12-02");
+  assert.equal(task.dueAt?.slice(11, 16), "09:00");
+});
+
+test("「再记一下周六…」里的「一下」不会被误判成下周", async (t) => {
+  const { send, tasks } = await setup(t);
+  await send("再记一下周六上午收拾行李");
+  const list = tasks();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].title, "收拾行李", "标题不能残留「一」");
+  assert.equal(list[0].dueAt?.slice(11, 16), "09:00", "「上午」默认 9 点");
+});
+
+test("标题末尾的标点会被去掉", async (t) => {
+  const { send, tasks } = await setup(t);
+  await send("帮我记一下交实验报告，");
+  assert.equal(tasks()[0].title, "交实验报告");
+});

@@ -3,39 +3,16 @@
 // 模板提供的任务接口只保证 id / title / done 三个字段，这里用可选字段扩展出
 // 截止时间、优先级、工作量和子任务关系。task-store 使用 z.looseObject 读取，
 // 因此新增字段会被原样保留，不需要改动模板的存储实现。
+//
+// 类型定义放在 shared/task.ts，前端侧边栏复用同一份，避免前后端各写一套。
 
-export type Priority = "low" | "medium" | "high";
-export type Effort = "small" | "medium" | "large";
+export type { Effort, Priority, Task } from "../shared/task.ts";
+export { priorityLabel, effortLabel } from "../shared/task.ts";
 
-export interface Task {
-  id: string;
-  title: string;
-  done: boolean;
-  /** ISO 时间字符串，精确到分钟。 */
-  dueAt?: string;
-  priority?: Priority;
-  effort?: Effort;
-  /** 子任务指向父任务的 id。 */
-  parentId?: string;
-  notes?: string;
-  createdAt?: string;
-  completedAt?: string;
-}
+import type { Effort, Priority } from "../shared/task.ts";
 
 export type TaskStatusFilter = "all" | "pending" | "done";
 export type DueFilter = "today" | "tomorrow" | "week" | "overdue";
-
-export const priorityLabel: Record<Priority, string> = {
-  high: "高优先级",
-  medium: "中优先级",
-  low: "低优先级",
-};
-
-export const effortLabel: Record<Effort, string> = {
-  large: "工作量大",
-  medium: "工作量中",
-  small: "工作量小",
-};
 
 export function parsePriority(value: string | undefined | null): Priority | undefined {
   if (!value) return undefined;

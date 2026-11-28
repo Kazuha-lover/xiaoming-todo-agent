@@ -26,7 +26,19 @@ export function createJsonTaskStore(filename: string): TaskStore {
     mkdirSync(dirname(filename), { recursive: true });
     const temporary = filename + ".tmp";
     writeFileSync(temporary, JSON.stringify(tasks, null, 2) + "\n");
-    renameSync(temporary, filename);
+    // Windows 上 rename 覆盖同名文件时，可能被正在扫描的杀毒软件/索引服务短暂占用，
+    // 抛出 EPERM/EBUSY。这里做几次短重试，避免偶发的写入失败。
+    for (let attempt = 0; ; attempt++) {
+      try {
+        renameSync(temporary, filename);
+        return;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (attempt >= 4 || (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES"))
+          throw error;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15 * (attempt + 1));
+      }
+    }
   }
 
   return {
