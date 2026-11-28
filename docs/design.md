@@ -39,6 +39,10 @@ README 里的验收对话可以直接照着跑，实际输出如下（无密钥�
 
 ## 3. 两条路径，同一套工具
 
+> 注意：模板默认 `DEEPSEEK_MODEL=deepseek-flash`。如果你自己的 DeepSeek 账号只认
+> `deepseek-chat` / `deepseek-reasoner`，请在 `.env` 里改 `DEEPSEEK_MODEL`，否则模型请求会失败并
+> 自动回退到规则解析（功能不受影响，但就不是模型驱动了）。
+
 **模型路径**：把 `list_tasks / create_task / complete_task / delete_task / update_task / summary / undo`
 声明成 7 个函数给模型，最多 6 轮函数调用后汇总回复。系统提示里写清当前北京时间、
 「涉及任务必须先调工具」「删除前先确认」等约束。
