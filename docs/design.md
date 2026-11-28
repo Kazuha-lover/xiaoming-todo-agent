@@ -106,17 +106,24 @@ README 里的验收对话可以直接照着跑，实际输出如下（无密钥�
 
 ```sh
 npm ci
-npm test          # 17 个用例：验收对话、时间解析、歧义、撤销、子任务、重启持久化、任务 API
+npm test          # 23 个用例：模型路径 6 个 + 规则路径与任务 API 17 个
+npm run accept    # 一键跑 README 的验收对话（临时目录起服务，不动仓库数据）
 npm run typecheck
 npm run lint
 npm run build
 npm run dev       # 打开 http://127.0.0.1:3000
 ```
 
-`server/agent.test.ts` 固定了「现在 = 2026-11-28 16:45（东八区）」，所以相对时间的断言是稳定的。
+- `server/agent.test.ts`：规则路径（验收对话、时间解析、歧义、撤销、子任务、重启持久化）+ 模板自带的任务 API 用例。
+- `server/agent-model.test.ts`：用一个按脚本返回的假客户端覆盖模型路径——工具调用循环、
+  工具结果回填、模型一直要工具时的轮次上限、工具参数非法 JSON、客户端抛错回退、离线模式不触网。
+  这样不花 token 也能验证模型链路。
+- `scripts/acceptance.mjs`：真实起一个服务，逐轮断言 README 验收对话的回复和最终清单。
+- 时间相关断言都把「现在」固定为 2026-11-28 16:45（东八区），所以换台机器也稳定。
 
-> 注：仓库里原有的 `npm run fmt:check` 在模板文件上就会失败（未改动的 `src/App.tsx` 等
-> 同样被报，属于模板与当前 oxfmt 版本的格式差异）。新增文件已按 `oxfmt` 格式化。
+> 注：`npm run fmt:check` 在模板文件上就会失败（未改动的 `src/App.tsx`、`SUBMIT.md` 等同样被报，
+> 属于模板与当前 oxfmt 版本的格式差异）。`SUBMIT.md` 按 `AGENTS.md` 的要求不参与格式化，
+> 所以这条检查在本仓库必然报错；新增文件均已按 `oxfmt` 格式化。
 
 ## 9. 局限与后续
 

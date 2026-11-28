@@ -67,7 +67,8 @@ npm run dev
 - 扩展了截止时间、优先级、工作量、子任务和撤销；`data/tasks.json` 里会多出
   `dueAt / priority / effort / parentId` 等字段，模板的任务接口行为不变。
 - 设计与取舍、边界情况、扩展清单见 [docs/design.md](docs/design.md)。
-- 本地校验：`npm test`（17 个用例）、`npm run typecheck`、`npm run lint`、`npm run build`。
+- 一键验收：`npm run accept`（在临时目录另起服务，逐轮跑 README 的验收对话，不碰仓库数据）。
+- 本地校验：`npm test`（23 个用例，含模型路径的假客户端测试）、`npm run typecheck`、`npm run lint`、`npm run build`。
 
 
 
