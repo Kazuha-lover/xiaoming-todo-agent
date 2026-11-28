@@ -58,6 +58,19 @@ npm run dev
 
 完成本题所产生的 DeepSeek API 实际调用费用可报销，**每人最多人民币 20 元**。运行初始项目和测试任务 API 无需密钥，也不会产生模型费用。请将密钥保存在本地 `.env` 中。
 
+## 实现说明（候选人补充）
+
+- 智能体入口在 [server/agent.ts](server/agent.ts)：配置了 `DEEPSEEK_API_KEY` 时走
+  DeepSeek 函数调用（7 个工具：列出/创建/完成/删除/修改/统计/撤销），没有密钥或调用失败时
+  自动回退到规则解析 [server/nlu.ts](server/nlu.ts)，两条路径共用 [server/task-tools.ts](server/task-tools.ts)。
+  因此**不填 `.env` 也能跑通上面的验收对话**。
+- 扩展了截止时间、优先级、工作量、子任务和撤销；`data/tasks.json` 里会多出
+  `dueAt / priority / effort / parentId` 等字段，模板的任务接口行为不变。
+- 设计与取舍、边界情况、扩展清单见 [docs/design.md](docs/design.md)。
+- 本地校验：`npm test`（17 个用例）、`npm run typecheck`、`npm run lint`、`npm run build`。
+
+
+
 ## 提交
 
 提交包含以下三个部分，发送至hr@tokenow.com.cn。
